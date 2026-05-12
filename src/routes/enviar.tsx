@@ -32,7 +32,7 @@ const DURATIONS: { value: number; label: string }[] = [
 
 function SendPage() {
   const send = useServerFn(createMessage);
-  const navigate = useNavigate();
+  void 0;
   const [step, setStep] = useState<Step>("channel");
   const [channel, setChannel] = useState<Channel>("whatsapp");
   const [recipient, setRecipient] = useState("");
