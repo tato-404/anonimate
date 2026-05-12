@@ -1,116 +1,116 @@
 
-# Anonimate
+# Anonimate v2 — Conversas anônimas temporárias
 
-Experiência digital de mensagens anônimas temporárias. Visual dark/cyberpunk emocional, mensagens autodestrutivas via link único, envio opcional por WhatsApp/SMS (Twilio) com fallback automático para `wa.me` / cópia manual.
+Transformar o projeto: de "mensagem única que se autodestrói" para "sala de conversa anônima entre 2 pessoas, com timer global, realtime, e convite enviado por email automaticamente".
 
-## Stack
-- TanStack Start (React 19 + Vite) — já configurado no projeto
-- TailwindCSS v4 com tokens semânticos em `src/styles.css`
-- Framer Motion (animações) + Howler (áudio leve, com mute)
-- Lovable Cloud (Postgres + server functions) — ativar
-- Twilio via connector gateway (opcional, fallback automático)
+## 1. Banco de dados (nova migração)
 
-## Estrutura de rotas (`src/routes/`)
-- `index.tsx` — Landing cinematográfica (hero, partículas, typing, CTA neon).
-- `enviar.tsx` — Fluxo de envio em etapas (canal → destino → mensagem → expiração → transmissão).
-- `m.$token.tsx` — Visualização da mensagem (countdown, glitch, autodestrói).
-- `expirada.tsx` — Tela "a mensagem desapareceu."
-- `__root.tsx` — Shell global: cursor custom, partículas, áudio toggle, modo madrugada, frases filosóficas aleatórias.
+Substituir o modelo `messages` por um modelo de conversa.
 
-## Componentes (`src/components/`)
-- `effects/ParticleField.tsx` — partículas leves em canvas.
-- `effects/GlitchText.tsx` — texto com glitch sutil.
-- `effects/TypingText.tsx` — efeito de digitação.
-- `effects/DissolveText.tsx` — letras dissolvendo na expiração.
-- `effects/CustomCursor.tsx` — cursor futurista (desativa em touch).
-- `effects/NightModeProvider.tsx` — detecta meia-noite, ajusta paleta.
-- `ui/NeonButton.tsx`, `ui/GlassCard.tsx`, `ui/CyberInput.tsx`, `ui/CountdownRing.tsx`.
-- `send/ChannelStep.tsx`, `send/RecipientStep.tsx`, `send/MessageStep.tsx`, `send/ExpiryStep.tsx`, `send/TransmissionStep.tsx` (animação "transmissão digital").
-- `audio/AmbientAudio.tsx` — som ambiente + SFX abrir/expirar com mute persistente.
+```text
+conversations
+  id, token (único, usado na URL), duration_seconds,
+  created_at, started_at (preenchido quando 2º participante entra),
+  expires_at (started_at + duration), destroyed_at,
+  invite_email (hash opcional), sender_ip_hash, status
 
-## Backend (Lovable Cloud)
+participants
+  id, conversation_id, anon_label ('a' | 'b'),
+  session_token (cookie httpOnly por participante),
+  joined_at
 
-### Tabela `messages`
-| coluna | tipo |
-|---|---|
-| `id` | uuid PK default `gen_random_uuid()` |
-| `token` | text unique (slug curto seguro, gerado server-side) |
-| `ciphertext` | text (mensagem cifrada AES-GCM com chave derivada do token — token nunca é salvo em claro) |
-| `iv` | text |
-| `channel` | text check in (`whatsapp`,`sms`,`link`) |
-| `recipient` | text nullable (E.164) |
-| `expires_at` | timestamptz |
-| `opened_at` | timestamptz nullable |
-| `destroy_at` | timestamptz (definido = `opened_at + duration` quando aberto) |
-| `duration_seconds` | int |
-| `sender_ip_hash` | text (hash + salt server-side) |
-| `delivery_status` | text (`pending`,`sent`,`fallback_link`,`failed`) |
-| `created_at` | timestamptz default now() |
+messages (efêmera)
+  id, conversation_id, sender_label ('a'|'b'),
+  ciphertext, iv, created_at
 
-### Tabela `rate_limits`
-- `ip_hash` text, `window_start` timestamptz, `count` int — para limitar envios por IP (ex.: 5 / hora).
+rate_limits  (já existe, manter)
+```
 
-### RLS
-- Ambas as tabelas com RLS habilitado e **sem** políticas para anon — todo acesso passa por server functions com `supabaseAdmin`. Nada é público.
+- RLS ativo, SEM acesso público; tudo via server functions com `supabaseAdmin`.
+- Realtime habilitado em `messages` e `conversations`.
+- Cron / função SQL para deletar conversas expiradas (`destroyed_at` ou `expires_at < now()`).
 
-### Server functions (`src/lib/`)
-- `messages.functions.ts`
-  - `createMessage` — valida (Zod: número E.164 quando canal != link, mensagem ≤ 500 chars, duração permitida), cifra, gera token, aplica rate limit por IP, dispara envio, retorna `{ token, shareUrl, deliveryStatus }`.
-  - `revealMessage` — recebe token, busca, marca `opened_at` + `destroy_at` se primeira abertura, retorna texto decifrado e `destroy_at`. Se já expirou, deleta e retorna `expired`.
-  - `destroyMessage` — chamada quando o countdown zera no client; deleta o registro.
-- `messages.server.ts` — helpers cripto, hashing IP, geração de token.
-- `delivery.server.ts` — provider modular:
-  - `interface DeliveryProvider { sendSMS, sendWhatsApp }`
-  - `TwilioProvider` (usa gateway `https://connector-gateway.lovable.dev/twilio` quando `TWILIO_API_KEY` + `LOVABLE_API_KEY` presentes).
-  - `FallbackProvider` (retorna `fallback_link` — frontend mostra `wa.me` / copy).
-  - Seleção automática conforme env disponível.
-- Cron (pg_cron) opcional: job a cada minuto que apaga mensagens com `expires_at < now()` ou `destroy_at < now()`.
+Manter `last_words` para a ticker da landing.
 
-### Connector
-- Chamar `standard_connectors--connect` com `twilio` durante a implementação. Se o usuário pular, o sistema entra em "modo protótipo" automaticamente.
+## 2. Email automático (Resend via connector)
 
-## Fluxo de envio (UX)
-1. CTA na landing → `/enviar`.
-2. Steps animados (Framer Motion AnimatePresence): canal (WhatsApp/SMS) → destino → mensagem → expiração (1m / 5m / 1h / 24h).
-3. Tela de "transmissão digital" (~2s, barras glitch, terminal cyberpunk).
-4. Resultado: link único + status (`enviado`, `link manual`). Botões copiar / abrir WhatsApp.
+- Connector Resend (`standard_connectors--connect resend`) — usa `LOVABLE_API_KEY` + `RESEND_API_KEY` no gateway.
+- Server function `sendInviteEmail(token, recipient)` com fallback "modo protótipo" (retorna link p/ copiar) caso connector ausente.
+- Template inline minimalista dark (HTML inline-style):
+  - Assunto: "alguém escolheu você por alguns minutos."
+  - Corpo curto + botão "entrar" → `/c/{token}`
+  - Sem branding corporativo.
 
-## Fluxo de visualização (`/m/:token`)
-1. Loading futurista.
-2. `revealMessage` → mensagem aparece com typing + glitch leve.
-3. `CountdownRing` elegante (anel SVG + dígitos mono).
-4. Som sutil ao abrir (se não mutado).
-5. Ao zerar: `DissolveText` desfaz as letras → tela escurece → redirect para `/expirada` ("a mensagem desapareceu.") + chama `destroyMessage`.
-6. Se token inválido/expirado de cara → `/expirada`.
+## 3. Server functions (`src/lib/conversations.functions.ts` + `.server.ts`)
 
-## Design tokens (`src/styles.css`)
-- `--background`: oklch(0.08 0.01 270) (preto profundo levemente roxo)
-- `--foreground`: oklch(0.92 0.02 250)
-- `--muted`: oklch(0.18 0.01 270)
-- `--neon`: oklch(0.85 0.18 180) (ciano suave)
-- `--neon-soft`: oklch(0.75 0.14 320) (magenta melancólico)
-- `--danger`: oklch(0.7 0.22 20)
-- Tipografia: `Space Grotesk` (display) + `JetBrains Mono` (números/terminal).
-- Modo madrugada (00:00–05:00): troca neon ciano por magenta + reduz brilho.
+- `createInvite({ channel: 'email', recipient, durationSeconds })` →
+  cria conversation + participante "a" (cookie session), envia email, retorna `{ token, sessionToken, deliveryStatus }`.
+- `joinConversation({ token })` → se já há 2 participantes recusa; se for o criador retorna sessão "a"; senão cria participante "b" e marca `started_at`+`expires_at`.
+- `sendMessage({ token, sessionToken, content })` → valida participante, criptografa, insere.
+- `getConversation({ token, sessionToken })` → status, expires_at, partner_present.
+- Validação Zod, rate limit por IP (8/h envios, 30/h mensagens).
 
-## Extras incluídos
-- Frases filosóficas randomizadas no rodapé/loading.
-- Cursor custom (crosshair neon) desativado em mobile.
-- Microinterações em todos os botões (hover scale, glitch).
-- Toggle mute persistente em localStorage.
-- Sistema de "últimas palavras" — última mensagem destruída (apenas hora + duração, sem conteúdo) exibida na landing como ticker.
+## 4. Rotas
 
-## Detalhes técnicos
-- Criptografia AES-GCM com chave derivada do `token` via PBKDF2 — banco nunca contém texto claro.
-- Token = 16 bytes base64url, suficiente contra brute-force.
-- Validação Zod tanto no server quanto no client.
-- Rate limit por IP hasheado dentro do `createMessage`.
-- Mensagens nunca listadas, sem endpoint público de busca.
-- Mobile-first; partículas e cursor desativados sob `prefers-reduced-motion` ou touch.
+- `/` landing (manter, ajustar copy "conversa anônima temporária")
+- `/enviar` — fluxo 3 passos:
+  1. canal (Email ativo, WhatsApp 🔒 "em breve", SMS 🔒 "indisponível no beta")
+  2. email + duração (1/5/10/15/30 min)
+  3. tela de "transmissão digital" (terminal glitch + frases) → redireciona criador para `/c/{token}`
+- `/c/$token` — sala de conversa realtime (substitui `/m/$token`):
+  - Timer global discreto no topo (CountdownRing reutilizado, menor)
+  - Lista de mensagens (bolhas "você" / "outro", sem nomes)
+  - Input minimalista
+  - Estados: aguardando outro participante / conectado / expirando (glitch crescente) / destruída → redirect `/expirada`
+  - Sem indicadores de digitação/online/visualizado
+- `/expirada` — manter, copy "essa conversa não existe mais."
+- `/sobre`, `/privacidade`, `/contato` — páginas minimalistas curtas
+- Rodapé global no `__root.tsx`
 
-## Entregáveis nesta iteração
-- Ativar Lovable Cloud + migration das tabelas.
-- Conectar Twilio (opcional, com fallback).
-- Todas as 4 telas + componentes de efeito + áudio.
-- Server functions completas com cripto, rate limit e provider modular.
-- README curto explicando modo protótipo vs produção.
+## 5. Componentes novos
+
+- `routes/c.$token.tsx` — sala
+- `components/chat/MessageList.tsx`, `MessageBubble.tsx`, `ChatInput.tsx`, `WaitingRoom.tsx`
+- `components/send/ChannelStep.tsx` (com locked cards), `TransmissionStep.tsx`
+- `components/layout/Footer.tsx`
+
+Reutilizar: ParticleField, GlitchText, TypingText, CountdownRing, GlassCard, NeonButton, CyberInput, AmbientAudio, CustomCursor.
+
+## 6. Realtime
+
+```ts
+supabase.channel(`conv:${token}`)
+  .on('postgres_changes', { event:'INSERT', schema:'public', table:'messages',
+       filter:`conversation_id=eq.${id}` }, ...)
+  .on('postgres_changes', { event:'UPDATE', schema:'public', table:'conversations',
+       filter:`id=eq.${id}` }, ...)
+  .subscribe()
+```
+
+Mensagens são lidas no client com sessionToken via server fn `listMessages` (decifra serverside). Ao receber broadcast realtime, refetch incremental.
+
+## 7. Efeitos atmosféricos progressivos
+
+Hook `useExpiryStress(remainingRatio)` aumenta intensidade de glitch / reduz brilho / reduz partículas conforme `remaining/total` cai.
+
+## 8. Áudio
+
+Manter AmbientAudio + adicionar loop ambient sutil sintetizado (oscillator drone -40dB) ativável; mute persistido; muted-by-default em mobile.
+
+## 9. Segurança
+
+- Cookies httpOnly `anonimate_s_{token}` com sessionToken
+- Server functions só aceitam mutações com sessionToken válido
+- Rate limit por IP hash
+- Conversa deletada fisicamente após expiração (cron 1min)
+
+## 10. Ordem de execução
+
+1. Conectar Resend (pedir aprovação) — se recusado, seguir só com fallback "modo protótipo"
+2. Migração DB (novas tabelas + realtime + cron)
+3. Server functions de conversa + email
+4. Atualizar `/enviar` com fluxo novo
+5. Criar `/c/$token` + componentes de chat
+6. Páginas sobre/privacidade/contato + Footer
+7. Ajustar landing copy + ticker
+8. QA fluxo completo (criar convite → abrir 2ª aba → trocar mensagens → expirar)
