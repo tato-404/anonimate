@@ -58,17 +58,17 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
-      { title: "Anonimate — algumas mensagens nunca deveriam durar para sempre" },
+      { title: "Anonimate — conversas anônimas que desaparecem" },
       {
         name: "description",
         content:
-          "Mensagens anônimas temporárias. Cifradas, autodestrutivas, sem rastros. Black Mirror para o seu inbox.",
+          "Convide alguém para uma conversa anônima e temporária. Sem nomes, sem perfis, sem histórico.",
       },
       { name: "author", content: "Anonimate" },
       { property: "og:title", content: "Anonimate" },
       {
         property: "og:description",
-        content: "algumas mensagens nunca deveriam durar para sempre.",
+        content: "duas pessoas. um momento. nada permanece.",
       },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
