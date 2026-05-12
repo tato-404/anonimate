@@ -195,7 +195,7 @@ function SendPage() {
                   setRecipient("");
                   setStep("channel");
                 }}
-                onView={() => navigate({ to: result.shareUrl.replace(/^.*?(\/m\/.*)$/, "$1") as never })}
+                onView={() => window.open(result.shareUrl, "_blank")}
               />
             </Frame>
           )}
