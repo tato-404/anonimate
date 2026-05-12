@@ -1,371 +1,320 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { AnimatePresence, motion } from "framer-motion";
-import { useState } from "react";
-import { NeonButton } from "@/components/ui/NeonButton";
-import { CyberInput, CyberTextarea } from "@/components/ui/CyberInput";
+import { motion, AnimatePresence } from "framer-motion";
+import { useEffect, useState } from "react";
+import { z } from "zod";
 import { GlassCard } from "@/components/ui/GlassCard";
-import { createMessage } from "@/lib/messages.functions";
+import { NeonButton } from "@/components/ui/NeonButton";
+import { CyberInput } from "@/components/ui/CyberInput";
+import { TypingText } from "@/components/effects/TypingText";
+import { createInvite } from "@/lib/conversations.functions";
 
 export const Route = createFileRoute("/enviar")({
-  component: SendPage,
+  component: EnviarPage,
   head: () => ({
     meta: [
-      { title: "Enviar mensagem anônima — Anonimate" },
-      {
-        name: "description",
-        content: "Componha uma mensagem anônima temporária. Escolha canal, destinatário e tempo de vida.",
-      },
+      { title: "convidar · anonimate" },
+      { name: "description", content: "convide alguém para uma conversa anônima e temporária." },
     ],
   }),
 });
 
-type Channel = "whatsapp" | "sms" | "link";
-type Step = "channel" | "recipient" | "message" | "expiry" | "transmit" | "done";
+type Channel = "email" | "whatsapp" | "sms";
+type Step = "channel" | "details" | "transmitting";
 
-const DURATIONS: { value: number; label: string }[] = [
+const DURATIONS = [
   { value: 60, label: "1 minuto" },
   { value: 300, label: "5 minutos" },
-  { value: 3600, label: "1 hora" },
-  { value: 86400, label: "24 horas" },
+  { value: 600, label: "10 minutos" },
+  { value: 900, label: "15 minutos" },
+  { value: 1800, label: "30 minutos" },
 ];
 
-function SendPage() {
-  const send = useServerFn(createMessage);
-  void 0;
+function EnviarPage() {
   const [step, setStep] = useState<Step>("channel");
-  const [channel, setChannel] = useState<Channel>("whatsapp");
-  const [recipient, setRecipient] = useState("");
-  const [message, setMessage] = useState("");
-  const [duration, setDuration] = useState<number>(300);
+  const [channel, setChannel] = useState<Channel>("email");
+  const [email, setEmail] = useState("");
+  const [duration, setDuration] = useState(300);
   const [error, setError] = useState<string | null>(null);
-  const [result, setResult] = useState<{
-    shareUrl: string;
-    deliveryStatus: string;
-    waFallback: string | null;
-  } | null>(null);
+  const [result, setResult] = useState<{ token: string; sessionToken: string; link: string; delivery: { status: string; provider: string } } | null>(null);
+
+  const navigate = useNavigate();
+  const create = useServerFn(createInvite);
 
   async function handleSubmit() {
     setError(null);
-    setStep("transmit");
+    const valid = z.string().email().safeParse(email);
+    if (!valid.success) {
+      setError("email inválido.");
+      return;
+    }
+    setStep("transmitting");
     try {
-      const res = await send({
-        data: {
-          channel,
-          recipient: channel === "link" ? undefined : recipient.trim(),
-          message: message.trim(),
-          durationSeconds: duration,
-        },
-      });
-      // small delay for cinematic feel
-      await new Promise((r) => setTimeout(r, 1600));
+      const res = await create({ data: { channel: "email", recipient: email, durationSeconds: duration } });
+      // Persist session locally so the creator can re-enter the room
+      try {
+        localStorage.setItem(`anonimate.s.${res.token}`, res.sessionToken);
+      } catch {}
       setResult(res);
-      setStep("done");
-    } catch (e: unknown) {
-      const msg = e instanceof Error ? e.message : "falha desconhecida";
-      setError(msg);
-      setStep("expiry");
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "falha ao transmitir.");
+      setStep("details");
     }
   }
 
-  return (
-    <main className="mx-auto flex min-h-screen max-w-2xl flex-col px-6 py-10">
-      <header className="flex items-center justify-between">
-        <Link to="/" className="font-mono text-xs uppercase tracking-[0.4em] text-[color:var(--muted-foreground)] hover:text-[color:var(--neon)]">
-          ← anonimate
-        </Link>
-        <div className="font-mono text-[10px] uppercase tracking-[0.3em] text-[color:var(--muted-foreground)]">
-          step {indexFor(step)}/4
-        </div>
-      </header>
+  // After transmission completes, wait a beat and redirect to the room
+  useEffect(() => {
+    if (!result) return;
+    if (result.delivery.status === "sent") {
+      const t = setTimeout(() => navigate({ to: "/c/$token", params: { token: result.token } }), 2400);
+      return () => clearTimeout(t);
+    }
+  }, [result, navigate]);
 
-      <section className="relative mt-16 flex-1">
+  return (
+    <main className="mx-auto flex min-h-screen max-w-xl flex-col px-6 py-12">
+      <button
+        onClick={() => navigate({ to: "/" })}
+        className="self-start font-mono text-[10px] uppercase tracking-[0.4em] text-[color:var(--muted-foreground)] hover:text-[color:var(--neon)]"
+      >
+        ← voltar
+      </button>
+
+      <div className="mt-12 flex flex-1 flex-col">
         <AnimatePresence mode="wait">
           {step === "channel" && (
-            <Frame key="channel" title="canal de transmissão">
-              <div className="grid gap-3 sm:grid-cols-3">
-                {(["whatsapp", "sms", "link"] as Channel[]).map((c) => (
-                  <button
-                    key={c}
-                    onClick={() => {
-                      setChannel(c);
-                      setStep(c === "link" ? "message" : "recipient");
-                    }}
-                    className="group relative border border-[color:var(--border)] p-6 text-left transition hover:border-[color:var(--neon)]/60 hover:bg-[color:var(--neon)]/5"
-                  >
-                    <span className="font-mono text-[10px] uppercase tracking-[0.3em] text-[color:var(--muted-foreground)]">
-                      via
-                    </span>
-                    <p className="mt-2 font-display text-xl text-[color:var(--foreground)] group-hover:text-[color:var(--neon)]">
-                      {labelFor(c)}
-                    </p>
-                  </button>
-                ))}
-              </div>
-            </Frame>
-          )}
-
-          {step === "recipient" && (
-            <Frame key="recipient" title="destinatário">
-              <p className="text-xs text-[color:var(--muted-foreground)]">
-                número internacional, ex.: +5511999999999
-              </p>
-              <div className="mt-6">
-                <CyberInput
-                  autoFocus
-                  type="tel"
-                  inputMode="tel"
-                  placeholder="+55 11 99999 9999"
-                  value={recipient}
-                  onChange={(e) => setRecipient(e.target.value)}
+            <StepShell key="channel" title="como entregar o convite?">
+              <div className="space-y-3">
+                <ChannelOption
+                  label="Email"
+                  hint="ativo · entrega imediata"
+                  enabled
+                  selected={channel === "email"}
+                  onClick={() => setChannel("email")}
+                />
+                <ChannelOption
+                  label="WhatsApp"
+                  hint="em breve"
+                  locked
+                />
+                <ChannelOption
+                  label="SMS"
+                  hint="indisponível no beta"
+                  locked
                 />
               </div>
-              <Nav onBack={() => setStep("channel")} onNext={() => setStep("message")} disabled={recipient.trim().length < 8} />
-            </Frame>
-          )}
-
-          {step === "message" && (
-            <Frame key="message" title="a mensagem">
-              <p className="text-xs text-[color:var(--muted-foreground)]">
-                até 500 caracteres · ela nunca será associada a você
-              </p>
-              <div className="mt-6">
-                <CyberTextarea
-                  autoFocus
-                  rows={5}
-                  maxLength={500}
-                  placeholder="o que você nunca diria de cara limpa..."
-                  value={message}
-                  onChange={(e) => setMessage(e.target.value)}
-                />
-                <div className="mt-2 text-right font-mono text-[10px] text-[color:var(--muted-foreground)]">
-                  {message.length}/500
-                </div>
-              </div>
-              <Nav
-                onBack={() => setStep(channel === "link" ? "channel" : "recipient")}
-                onNext={() => setStep("expiry")}
-                disabled={message.trim().length === 0}
-              />
-            </Frame>
-          )}
-
-          {step === "expiry" && (
-            <Frame key="expiry" title="tempo de vida">
-              <p className="text-xs text-[color:var(--muted-foreground)]">
-                quando a pessoa abrir, o contador começa. ao zerar, a mensagem se desfaz.
-              </p>
-              <div className="mt-6 grid gap-3 sm:grid-cols-2">
-                {DURATIONS.map((d) => (
-                  <button
-                    key={d.value}
-                    onClick={() => setDuration(d.value)}
-                    className={`border px-4 py-4 text-left font-mono text-sm uppercase tracking-[0.2em] transition ${
-                      duration === d.value
-                        ? "border-[color:var(--neon)] text-[color:var(--neon)] glow-neon"
-                        : "border-[color:var(--border)] text-[color:var(--foreground)] hover:border-[color:var(--neon)]/50"
-                    }`}
-                  >
-                    {d.label}
-                  </button>
-                ))}
-              </div>
-              {error && (
-                <p className="mt-4 font-mono text-xs text-[color:var(--danger)]">{error}</p>
-              )}
-              <div className="mt-8 flex items-center justify-between">
-                <NeonButton variant="ghost" onClick={() => setStep("message")}>
-                  ← voltar
+              <div className="mt-10 flex justify-end">
+                <NeonButton onClick={() => setStep("details")} disabled={!channel}>
+                  continuar →
                 </NeonButton>
-                <NeonButton onClick={handleSubmit}>transmitir</NeonButton>
               </div>
-            </Frame>
+            </StepShell>
           )}
 
-          {step === "transmit" && <TransmissionScreen key="transmit" />}
+          {step === "details" && (
+            <StepShell key="details" title="para quem · por quanto tempo?">
+              <div className="space-y-8">
+                <div>
+                  <label className="font-mono text-[10px] uppercase tracking-[0.3em] text-[color:var(--muted-foreground)]">
+                    email do destinatário
+                  </label>
+                  <CyberInput
+                    autoFocus
+                    type="email"
+                    inputMode="email"
+                    placeholder="alguem@dominio.com"
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                  />
+                </div>
+                <div>
+                  <p className="font-mono text-[10px] uppercase tracking-[0.3em] text-[color:var(--muted-foreground)]">
+                    duração da conversa
+                  </p>
+                  <div className="mt-4 flex flex-wrap gap-2">
+                    {DURATIONS.map((d) => (
+                      <button
+                        key={d.value}
+                        type="button"
+                        onClick={() => setDuration(d.value)}
+                        className={`px-4 py-2 font-mono text-xs uppercase tracking-[0.2em] transition border ${
+                          duration === d.value
+                            ? "border-[color:var(--neon)] text-[color:var(--neon)] glow-neon"
+                            : "border-[color:var(--border)] text-[color:var(--muted-foreground)] hover:border-[color:var(--neon)]/40 hover:text-[color:var(--foreground)]"
+                        }`}
+                      >
+                        {d.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                {error && (
+                  <p className="font-mono text-xs text-[color:var(--danger)]">{error}</p>
+                )}
+              </div>
+              <div className="mt-10 flex items-center justify-between">
+                <button
+                  onClick={() => setStep("channel")}
+                  className="font-mono text-[10px] uppercase tracking-[0.3em] text-[color:var(--muted-foreground)] hover:text-[color:var(--neon)]"
+                >
+                  ← canal
+                </button>
+                <NeonButton onClick={handleSubmit} disabled={!email}>
+                  transmitir →
+                </NeonButton>
+              </div>
+            </StepShell>
+          )}
 
-          {step === "done" && result && (
-            <Frame key="done" title="transmissão concluída">
-              <DonePanel
-                result={result}
-                channel={channel}
-                onNew={() => {
-                  setResult(null);
-                  setMessage("");
-                  setRecipient("");
-                  setStep("channel");
-                }}
-                onView={() => window.open(result.shareUrl, "_blank")}
-              />
-            </Frame>
+          {step === "transmitting" && (
+            <TransmissionScreen result={result} onEnter={() => result && navigate({ to: "/c/$token", params: { token: result.token } })} />
           )}
         </AnimatePresence>
-      </section>
+      </div>
     </main>
   );
 }
 
-function Frame({ title, children }: { title: string; children: React.ReactNode }) {
+function StepShell({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <motion.div
-      initial={{ opacity: 0, y: 16, filter: "blur(8px)" }}
+      initial={{ opacity: 0, y: 12, filter: "blur(4px)" }}
       animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
-      exit={{ opacity: 0, y: -16, filter: "blur(8px)" }}
-      transition={{ duration: 0.45 }}
+      exit={{ opacity: 0, y: -12, filter: "blur(4px)" }}
+      transition={{ duration: 0.5 }}
     >
-      <p className="font-mono text-[10px] uppercase tracking-[0.4em] text-[color:var(--muted-foreground)]">
-        // {title}
-      </p>
-      <GlassCard className="mt-4">{children}</GlassCard>
+      <h1 className="mb-10 font-display text-2xl text-[color:var(--foreground)] sm:text-3xl">{title}</h1>
+      <GlassCard>{children}</GlassCard>
     </motion.div>
   );
 }
 
-function Nav({
-  onBack,
-  onNext,
-  disabled,
+function ChannelOption({
+  label,
+  hint,
+  enabled,
+  locked,
+  selected,
+  onClick,
 }: {
-  onBack: () => void;
-  onNext: () => void;
-  disabled?: boolean;
+  label: string;
+  hint: string;
+  enabled?: boolean;
+  locked?: boolean;
+  selected?: boolean;
+  onClick?: () => void;
 }) {
   return (
-    <div className="mt-8 flex items-center justify-between">
-      <NeonButton variant="ghost" onClick={onBack}>
-        ← voltar
-      </NeonButton>
-      <NeonButton onClick={onNext} disabled={disabled}>
-        seguir →
-      </NeonButton>
-    </div>
+    <button
+      type="button"
+      disabled={locked}
+      onClick={onClick}
+      className={`group flex w-full items-center justify-between border px-5 py-4 text-left transition ${
+        locked
+          ? "cursor-not-allowed border-[color:var(--border)] opacity-50"
+          : selected
+            ? "border-[color:var(--neon)] glow-neon"
+            : "border-[color:var(--border)] hover:border-[color:var(--neon)]/50"
+      }`}
+    >
+      <div className="flex items-center gap-3">
+        <span className={`font-display text-base ${selected ? "text-[color:var(--neon)]" : "text-[color:var(--foreground)]"}`}>
+          {label}
+        </span>
+        {locked && <span className="font-mono text-xs text-[color:var(--muted-foreground)]">🔒</span>}
+      </div>
+      <span className="font-mono text-[10px] uppercase tracking-[0.3em] text-[color:var(--muted-foreground)]">
+        {hint}
+      </span>
+    </button>
   );
 }
 
-function TransmissionScreen() {
+function TransmissionScreen({
+  result,
+  onEnter,
+}: {
+  result: null | { token: string; sessionToken: string; link: string; delivery: { status: string; provider: string } };
+  onEnter: () => void;
+}) {
+  const [copied, setCopied] = useState(false);
+  const lines = [
+    "$ estabelecendo conexão temporária…",
+    "$ gerando rota cifrada…",
+    "$ silenciando metadados…",
+    "$ enviando convite…",
+  ];
   return (
     <motion.div
-      key="transmit"
+      key="tx"
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
-      className="relative"
+      transition={{ duration: 0.4 }}
     >
-      <GlassCard className="scanlines overflow-hidden text-center">
-        <p className="font-mono text-[10px] uppercase tracking-[0.4em] text-[color:var(--neon)] flicker">
-          transmitindo pacote criptografado
-        </p>
-        <div className="mt-8 space-y-3 font-mono text-xs text-[color:var(--muted-foreground)]">
-          {[
-            "▣ derivando chave AES-256-GCM",
-            "▣ embaralhando vetores de inicialização",
-            "▣ encerrando vínculo com remetente",
-            "▣ abrindo canal anônimo",
-          ].map((line, i) => (
-            <motion.p
+      <GlassCard className="font-mono">
+        <p className="text-[10px] uppercase tracking-[0.4em] text-[color:var(--muted-foreground)]">// transmissão</p>
+        <div className="mt-6 space-y-2 text-sm text-[color:var(--neon)]/90">
+          {lines.map((l, i) => (
+            <motion.div
               key={i}
               initial={{ opacity: 0, x: -8 }}
               animate={{ opacity: 1, x: 0 }}
-              transition={{ delay: i * 0.3 }}
-              className="text-left"
+              transition={{ delay: i * 0.5 }}
             >
-              <span className="text-[color:var(--neon)]/70">$</span> {line}
-            </motion.p>
+              {l}
+            </motion.div>
           ))}
+          {result && (
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              transition={{ delay: 1.8 }}
+              className="pt-4 text-[color:var(--foreground)]"
+            >
+              <TypingText
+                text={
+                  result.delivery.status === "sent"
+                    ? "$ convite entregue. abrindo sala…"
+                    : "$ provedor offline. modo protótipo ativado."
+                }
+                speed={28}
+              />
+            </motion.div>
+          )}
         </div>
-        <div className="mt-8 h-[2px] w-full overflow-hidden bg-[color:var(--border)]">
+
+        {result && result.delivery.status !== "sent" && (
           <motion.div
-            initial={{ x: "-100%" }}
-            animate={{ x: "100%" }}
-            transition={{ duration: 1.4, repeat: Infinity, ease: "linear" }}
-            className="h-full w-1/3 bg-[color:var(--neon)] shadow-[0_0_12px_var(--neon)]"
-          />
-        </div>
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            transition={{ delay: 2.4 }}
+            className="mt-8 space-y-4 border-t border-[color:var(--border)] pt-6"
+          >
+            <p className="text-xs text-[color:var(--muted-foreground)]">
+              entregue manualmente este link ao destinatário:
+            </p>
+            <div className="flex items-center gap-2">
+              <code className="flex-1 truncate border border-[color:var(--border)] px-3 py-2 text-xs text-[color:var(--neon)]">
+                {result.link}
+              </code>
+              <button
+                onClick={() => {
+                  navigator.clipboard.writeText(result.link);
+                  setCopied(true);
+                  setTimeout(() => setCopied(false), 1500);
+                }}
+                className="border border-[color:var(--neon)]/60 px-3 py-2 text-[10px] uppercase tracking-[0.3em] text-[color:var(--neon)] hover:bg-[color:var(--neon)]/10"
+              >
+                {copied ? "copiado" : "copiar"}
+              </button>
+            </div>
+            <NeonButton onClick={onEnter} className="w-full">
+              entrar na sala →
+            </NeonButton>
+          </motion.div>
+        )}
       </GlassCard>
     </motion.div>
   );
-}
-
-function DonePanel({
-  result,
-  channel,
-  onNew,
-  onView,
-}: {
-  result: { shareUrl: string; deliveryStatus: string; waFallback: string | null };
-  channel: Channel;
-  onNew: () => void;
-  onView: () => void;
-}) {
-  const [copied, setCopied] = useState(false);
-  const sent = result.deliveryStatus === "sent";
-  const failed = result.deliveryStatus === "failed";
-
-  return (
-    <div className="space-y-6">
-      <div>
-        <p className="font-mono text-[10px] uppercase tracking-[0.4em] text-[color:var(--neon)]">
-          {sent
-            ? "▣ entregue silenciosamente"
-            : failed
-              ? "▣ entrega falhou — use o link"
-              : "▣ link gerado · entrega manual"}
-        </p>
-        <p className="mt-3 text-sm text-[color:var(--muted-foreground)]">
-          {sent
-            ? "a pessoa já recebeu uma notificação anônima."
-            : "compartilhe o link abaixo. ele só pode ser aberto uma vez."}
-        </p>
-      </div>
-
-      <div className="border border-[color:var(--border)] bg-[color:var(--input)]/40 p-4">
-        <p className="break-all font-mono text-xs text-[color:var(--neon)]">{result.shareUrl}</p>
-      </div>
-
-      <div className="flex flex-wrap gap-3">
-        <NeonButton
-          onClick={async () => {
-            await navigator.clipboard.writeText(result.shareUrl);
-            setCopied(true);
-            setTimeout(() => setCopied(false), 1800);
-          }}
-        >
-          {copied ? "copiado" : "copiar link"}
-        </NeonButton>
-        {channel === "whatsapp" && result.waFallback && !sent && (
-          <a href={result.waFallback} target="_blank" rel="noreferrer">
-            <NeonButton variant="soft">abrir whatsapp</NeonButton>
-          </a>
-        )}
-        <NeonButton variant="ghost" onClick={onView}>
-          pré-visualizar
-        </NeonButton>
-      </div>
-
-      <button
-        onClick={onNew}
-        className="font-mono text-[10px] uppercase tracking-[0.3em] text-[color:var(--muted-foreground)] hover:text-[color:var(--neon)]"
-      >
-        + nova mensagem
-      </button>
-    </div>
-  );
-}
-
-function indexFor(step: Step): number {
-  const map: Record<Step, number> = {
-    channel: 1,
-    recipient: 2,
-    message: 2,
-    expiry: 3,
-    transmit: 4,
-    done: 4,
-  };
-  return map[step];
-}
-
-function labelFor(c: Channel) {
-  if (c === "whatsapp") return "WhatsApp";
-  if (c === "sms") return "SMS";
-  return "Link";
 }

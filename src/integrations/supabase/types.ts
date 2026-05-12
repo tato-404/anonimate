@@ -14,6 +14,89 @@ export type Database = {
   }
   public: {
     Tables: {
+      chat_messages: {
+        Row: {
+          ciphertext: string
+          conversation_id: string
+          created_at: string
+          id: string
+          iv: string
+          sender_label: string
+        }
+        Insert: {
+          ciphertext: string
+          conversation_id: string
+          created_at?: string
+          id?: string
+          iv: string
+          sender_label: string
+        }
+        Update: {
+          ciphertext?: string
+          conversation_id?: string
+          created_at?: string
+          id?: string
+          iv?: string
+          sender_label?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "chat_messages_conversation_id_fkey"
+            columns: ["conversation_id"]
+            isOneToOne: false
+            referencedRelation: "conversations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      conversations: {
+        Row: {
+          channel: string
+          created_at: string
+          delivery_status: string
+          destroyed_at: string | null
+          duration_seconds: number
+          expires_at: string | null
+          id: string
+          invite_recipient_hash: string | null
+          participant_count: number
+          sender_ip_hash: string | null
+          started_at: string | null
+          status: string
+          token: string
+        }
+        Insert: {
+          channel?: string
+          created_at?: string
+          delivery_status?: string
+          destroyed_at?: string | null
+          duration_seconds: number
+          expires_at?: string | null
+          id?: string
+          invite_recipient_hash?: string | null
+          participant_count?: number
+          sender_ip_hash?: string | null
+          started_at?: string | null
+          status?: string
+          token: string
+        }
+        Update: {
+          channel?: string
+          created_at?: string
+          delivery_status?: string
+          destroyed_at?: string | null
+          duration_seconds?: number
+          expires_at?: string | null
+          id?: string
+          invite_recipient_hash?: string | null
+          participant_count?: number
+          sender_ip_hash?: string | null
+          started_at?: string | null
+          status?: string
+          token?: string
+        }
+        Relationships: []
+      }
       last_words: {
         Row: {
           destroyed_at: string
@@ -32,53 +115,40 @@ export type Database = {
         }
         Relationships: []
       }
-      messages: {
+      participants: {
         Row: {
-          channel: string
-          ciphertext: string
-          created_at: string
-          delivery_status: string
-          destroy_at: string | null
-          duration_seconds: number
-          expires_at: string
+          anon_label: string
+          conversation_id: string
           id: string
-          iv: string
-          opened_at: string | null
-          recipient: string | null
-          sender_ip_hash: string | null
-          token: string
+          ip_hash: string | null
+          joined_at: string
+          session_token_hash: string
         }
         Insert: {
-          channel: string
-          ciphertext: string
-          created_at?: string
-          delivery_status?: string
-          destroy_at?: string | null
-          duration_seconds: number
-          expires_at: string
+          anon_label: string
+          conversation_id: string
           id?: string
-          iv: string
-          opened_at?: string | null
-          recipient?: string | null
-          sender_ip_hash?: string | null
-          token: string
+          ip_hash?: string | null
+          joined_at?: string
+          session_token_hash: string
         }
         Update: {
-          channel?: string
-          ciphertext?: string
-          created_at?: string
-          delivery_status?: string
-          destroy_at?: string | null
-          duration_seconds?: number
-          expires_at?: string
+          anon_label?: string
+          conversation_id?: string
           id?: string
-          iv?: string
-          opened_at?: string | null
-          recipient?: string | null
-          sender_ip_hash?: string | null
-          token?: string
+          ip_hash?: string | null
+          joined_at?: string
+          session_token_hash?: string
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "participants_conversation_id_fkey"
+            columns: ["conversation_id"]
+            isOneToOne: false
+            referencedRelation: "conversations"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       rate_limits: {
         Row: {
@@ -106,7 +176,7 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
-      [_ in never]: never
+      purge_expired_conversations: { Args: never; Returns: undefined }
     }
     Enums: {
       [_ in never]: never

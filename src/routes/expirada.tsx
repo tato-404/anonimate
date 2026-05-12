@@ -1,42 +1,39 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { motion } from "framer-motion";
-import { GlitchText } from "@/components/effects/GlitchText";
+import { DissolveText } from "@/components/effects/DissolveText";
+import { Footer } from "@/components/layout/Footer";
 
 export const Route = createFileRoute("/expirada")({
-  component: ExpiredPage,
-  head: () => ({
-    meta: [
-      { title: "a mensagem desapareceu — Anonimate" },
-      { name: "robots", content: "noindex, nofollow" },
-    ],
-  }),
+  component: ExpiradaPage,
+  head: () => ({ meta: [{ title: "expirada · anonimate" }] }),
 });
 
-function ExpiredPage() {
+function ExpiradaPage() {
   return (
-    <main className="flex min-h-screen items-center justify-center px-6">
-      <motion.div
-        initial={{ opacity: 0, y: 12, filter: "blur(12px)" }}
-        animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
-        transition={{ duration: 1 }}
-        className="text-center"
-      >
+    <>
+      <main className="mx-auto flex min-h-[80vh] max-w-2xl flex-col items-center justify-center px-6 py-16 text-center">
         <p className="font-mono text-[10px] uppercase tracking-[0.5em] text-[color:var(--muted-foreground)]">
-          fim de transmissão
+          // sinal interrompido
         </p>
-        <h1 className="mt-6 font-display text-3xl text-[color:var(--foreground)] sm:text-4xl">
-          <GlitchText>a mensagem desapareceu.</GlitchText>
+        <h1 className="mt-8 font-display text-3xl sm:text-5xl text-neon">
+          <DissolveText text="essa conversa não existe mais." />
         </h1>
-        <p className="mt-4 max-w-md text-sm text-[color:var(--muted-foreground)]">
-          o conteúdo foi apagado. nenhum servidor, nenhum log, nenhum traço.
-        </p>
-        <Link
-          to="/"
-          className="mt-10 inline-block border border-[color:var(--neon)]/60 px-5 py-2 font-mono text-xs uppercase tracking-[0.3em] text-[color:var(--neon)] transition hover:bg-[color:var(--neon)]/10"
+        <motion.p
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 0.6 }}
+          transition={{ delay: 1.6, duration: 1.2 }}
+          className="mt-10 font-mono text-xs italic text-[color:var(--muted-foreground)]"
         >
-          enviar a sua
+          nada permanece.
+        </motion.p>
+        <Link
+          to="/enviar"
+          className="mt-16 border border-[color:var(--neon)]/50 px-6 py-3 font-mono text-xs uppercase tracking-[0.3em] text-[color:var(--neon)] hover:bg-[color:var(--neon)]/10"
+        >
+          começar outra
         </Link>
-      </motion.div>
-    </main>
+      </main>
+      <Footer />
+    </>
   );
 }

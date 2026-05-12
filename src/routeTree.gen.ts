@@ -9,11 +9,24 @@
 // Additionally, you should also exclude this file from your linter and/or formatter to prevent it from being checked or modified.
 
 import { Route as rootRouteImport } from './routes/__root'
+import { Route as SobreRouteImport } from './routes/sobre'
+import { Route as PrivacidadeRouteImport } from './routes/privacidade'
 import { Route as ExpiradaRouteImport } from './routes/expirada'
 import { Route as EnviarRouteImport } from './routes/enviar'
+import { Route as ContatoRouteImport } from './routes/contato'
 import { Route as IndexRouteImport } from './routes/index'
-import { Route as MTokenRouteImport } from './routes/m.$token'
+import { Route as CTokenRouteImport } from './routes/c.$token'
 
+const SobreRoute = SobreRouteImport.update({
+  id: '/sobre',
+  path: '/sobre',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PrivacidadeRoute = PrivacidadeRouteImport.update({
+  id: '/privacidade',
+  path: '/privacidade',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ExpiradaRoute = ExpiradaRouteImport.update({
   id: '/expirada',
   path: '/expirada',
@@ -24,53 +37,106 @@ const EnviarRoute = EnviarRouteImport.update({
   path: '/enviar',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ContatoRoute = ContatoRouteImport.update({
+  id: '/contato',
+  path: '/contato',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
-const MTokenRoute = MTokenRouteImport.update({
-  id: '/m/$token',
-  path: '/m/$token',
+const CTokenRoute = CTokenRouteImport.update({
+  id: '/c/$token',
+  path: '/c/$token',
   getParentRoute: () => rootRouteImport,
 } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/contato': typeof ContatoRoute
   '/enviar': typeof EnviarRoute
   '/expirada': typeof ExpiradaRoute
-  '/m/$token': typeof MTokenRoute
+  '/privacidade': typeof PrivacidadeRoute
+  '/sobre': typeof SobreRoute
+  '/c/$token': typeof CTokenRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/contato': typeof ContatoRoute
   '/enviar': typeof EnviarRoute
   '/expirada': typeof ExpiradaRoute
-  '/m/$token': typeof MTokenRoute
+  '/privacidade': typeof PrivacidadeRoute
+  '/sobre': typeof SobreRoute
+  '/c/$token': typeof CTokenRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/contato': typeof ContatoRoute
   '/enviar': typeof EnviarRoute
   '/expirada': typeof ExpiradaRoute
-  '/m/$token': typeof MTokenRoute
+  '/privacidade': typeof PrivacidadeRoute
+  '/sobre': typeof SobreRoute
+  '/c/$token': typeof CTokenRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/enviar' | '/expirada' | '/m/$token'
+  fullPaths:
+    | '/'
+    | '/contato'
+    | '/enviar'
+    | '/expirada'
+    | '/privacidade'
+    | '/sobre'
+    | '/c/$token'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/enviar' | '/expirada' | '/m/$token'
-  id: '__root__' | '/' | '/enviar' | '/expirada' | '/m/$token'
+  to:
+    | '/'
+    | '/contato'
+    | '/enviar'
+    | '/expirada'
+    | '/privacidade'
+    | '/sobre'
+    | '/c/$token'
+  id:
+    | '__root__'
+    | '/'
+    | '/contato'
+    | '/enviar'
+    | '/expirada'
+    | '/privacidade'
+    | '/sobre'
+    | '/c/$token'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  ContatoRoute: typeof ContatoRoute
   EnviarRoute: typeof EnviarRoute
   ExpiradaRoute: typeof ExpiradaRoute
-  MTokenRoute: typeof MTokenRoute
+  PrivacidadeRoute: typeof PrivacidadeRoute
+  SobreRoute: typeof SobreRoute
+  CTokenRoute: typeof CTokenRoute
 }
 
 declare module '@tanstack/react-router' {
   interface FileRoutesByPath {
+    '/sobre': {
+      id: '/sobre'
+      path: '/sobre'
+      fullPath: '/sobre'
+      preLoaderRoute: typeof SobreRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/privacidade': {
+      id: '/privacidade'
+      path: '/privacidade'
+      fullPath: '/privacidade'
+      preLoaderRoute: typeof PrivacidadeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/expirada': {
       id: '/expirada'
       path: '/expirada'
@@ -85,6 +151,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof EnviarRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/contato': {
+      id: '/contato'
+      path: '/contato'
+      fullPath: '/contato'
+      preLoaderRoute: typeof ContatoRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/': {
       id: '/'
       path: '/'
@@ -92,11 +165,11 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/m/$token': {
-      id: '/m/$token'
-      path: '/m/$token'
-      fullPath: '/m/$token'
-      preLoaderRoute: typeof MTokenRouteImport
+    '/c/$token': {
+      id: '/c/$token'
+      path: '/c/$token'
+      fullPath: '/c/$token'
+      preLoaderRoute: typeof CTokenRouteImport
       parentRoute: typeof rootRouteImport
     }
   }
@@ -104,20 +177,13 @@ declare module '@tanstack/react-router' {
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  ContatoRoute: ContatoRoute,
   EnviarRoute: EnviarRoute,
   ExpiradaRoute: ExpiradaRoute,
-  MTokenRoute: MTokenRoute,
+  PrivacidadeRoute: PrivacidadeRoute,
+  SobreRoute: SobreRoute,
+  CTokenRoute: CTokenRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
   ._addFileTypes<FileRouteTypes>()
-
-import type { getRouter } from './router.tsx'
-import type { startInstance } from './start.ts'
-declare module '@tanstack/react-start' {
-  interface Register {
-    ssr: true
-    router: Awaited<ReturnType<typeof getRouter>>
-    config: Awaited<ReturnType<typeof startInstance.getOptions>>
-  }
-}
