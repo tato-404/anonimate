@@ -14,7 +14,93 @@ export type Database = {
   }
   public: {
     Tables: {
-      [_ in never]: never
+      last_words: {
+        Row: {
+          destroyed_at: string
+          duration_seconds: number
+          id: string
+        }
+        Insert: {
+          destroyed_at?: string
+          duration_seconds: number
+          id?: string
+        }
+        Update: {
+          destroyed_at?: string
+          duration_seconds?: number
+          id?: string
+        }
+        Relationships: []
+      }
+      messages: {
+        Row: {
+          channel: string
+          ciphertext: string
+          created_at: string
+          delivery_status: string
+          destroy_at: string | null
+          duration_seconds: number
+          expires_at: string
+          id: string
+          iv: string
+          opened_at: string | null
+          recipient: string | null
+          sender_ip_hash: string | null
+          token: string
+        }
+        Insert: {
+          channel: string
+          ciphertext: string
+          created_at?: string
+          delivery_status?: string
+          destroy_at?: string | null
+          duration_seconds: number
+          expires_at: string
+          id?: string
+          iv: string
+          opened_at?: string | null
+          recipient?: string | null
+          sender_ip_hash?: string | null
+          token: string
+        }
+        Update: {
+          channel?: string
+          ciphertext?: string
+          created_at?: string
+          delivery_status?: string
+          destroy_at?: string | null
+          duration_seconds?: number
+          expires_at?: string
+          id?: string
+          iv?: string
+          opened_at?: string | null
+          recipient?: string | null
+          sender_ip_hash?: string | null
+          token?: string
+        }
+        Relationships: []
+      }
+      rate_limits: {
+        Row: {
+          count: number
+          id: string
+          ip_hash: string
+          window_start: string
+        }
+        Insert: {
+          count?: number
+          id?: string
+          ip_hash: string
+          window_start?: string
+        }
+        Update: {
+          count?: number
+          id?: string
+          ip_hash?: string
+          window_start?: string
+        }
+        Relationships: []
+      }
     }
     Views: {
       [_ in never]: never
