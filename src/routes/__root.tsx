@@ -3,65 +3,51 @@ import {
   Outlet,
   Link,
   createRootRouteWithContext,
-  useRouter,
   HeadContent,
   Scripts,
 } from "@tanstack/react-router";
 
 import appCss from "../styles.css?url";
+import { ParticleField } from "@/components/effects/ParticleField";
+import { CustomCursor } from "@/components/effects/CustomCursor";
+import { NightMode } from "@/components/effects/NightMode";
+import { MuteToggle } from "@/components/audio/AmbientAudio";
 
-function NotFoundComponent() {
+function NotFound() {
   return (
-    <div className="flex min-h-screen items-center justify-center bg-background px-4">
-      <div className="max-w-md text-center">
-        <h1 className="text-7xl font-bold text-foreground">404</h1>
-        <h2 className="mt-4 text-xl font-semibold text-foreground">Page not found</h2>
-        <p className="mt-2 text-sm text-muted-foreground">
-          The page you're looking for doesn't exist or has been moved.
+    <div className="relative z-10 flex min-h-screen items-center justify-center px-4">
+      <div className="text-center">
+        <p className="font-mono text-xs uppercase tracking-[0.4em] text-[color:var(--muted-foreground)]">
+          sinal perdido
         </p>
-        <div className="mt-6">
-          <Link
-            to="/"
-            className="inline-flex items-center justify-center rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90"
-          >
-            Go home
-          </Link>
-        </div>
+        <h1 className="mt-3 text-6xl font-display text-neon">404</h1>
+        <p className="mt-3 text-sm text-[color:var(--muted-foreground)]">
+          essa transmissão não existe — ou já se desfez.
+        </p>
+        <Link
+          to="/"
+          className="mt-8 inline-block border border-[color:var(--neon)]/60 px-5 py-2 font-mono text-xs uppercase tracking-[0.3em] text-[color:var(--neon)] hover:bg-[color:var(--neon)]/10"
+        >
+          voltar
+        </Link>
       </div>
     </div>
   );
 }
 
-function ErrorComponent({ error, reset }: { error: Error; reset: () => void }) {
+function ErrorBoundary({ error }: { error: Error; reset: () => void }) {
   console.error(error);
-  const router = useRouter();
-
   return (
-    <div className="flex min-h-screen items-center justify-center bg-background px-4">
-      <div className="max-w-md text-center">
-        <h1 className="text-xl font-semibold tracking-tight text-foreground">
-          This page didn't load
-        </h1>
-        <p className="mt-2 text-sm text-muted-foreground">
-          Something went wrong on our end. You can try refreshing or head back home.
-        </p>
-        <div className="mt-6 flex flex-wrap justify-center gap-2">
-          <button
-            onClick={() => {
-              router.invalidate();
-              reset();
-            }}
-            className="inline-flex items-center justify-center rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90"
-          >
-            Try again
-          </button>
-          <a
-            href="/"
-            className="inline-flex items-center justify-center rounded-md border border-input bg-background px-4 py-2 text-sm font-medium text-foreground transition-colors hover:bg-accent"
-          >
-            Go home
-          </a>
-        </div>
+    <div className="relative z-10 flex min-h-screen items-center justify-center px-4">
+      <div className="text-center">
+        <h1 className="text-xl font-mono text-[color:var(--danger)]">instabilidade detectada</h1>
+        <p className="mt-2 text-sm text-[color:var(--muted-foreground)]">{error.message}</p>
+        <a
+          href="/"
+          className="mt-6 inline-block border border-[color:var(--border)] px-4 py-2 font-mono text-xs uppercase tracking-[0.3em] hover:border-[color:var(--neon)]/60 hover:text-[color:var(--neon)]"
+        >
+          recomeçar
+        </a>
       </div>
     </div>
   );
@@ -72,31 +58,47 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
-      { title: "Lovable App" },
-      { name: "description", content: "Lovable Generated Project" },
-      { name: "author", content: "Lovable" },
-      { property: "og:title", content: "Lovable App" },
-      { property: "og:description", content: "Lovable Generated Project" },
+      { title: "Anonimate — algumas mensagens nunca deveriam durar para sempre" },
+      {
+        name: "description",
+        content:
+          "Mensagens anônimas temporárias. Cifradas, autodestrutivas, sem rastros. Black Mirror para o seu inbox.",
+      },
+      { name: "author", content: "Anonimate" },
+      { property: "og:title", content: "Anonimate" },
+      {
+        property: "og:description",
+        content: "algumas mensagens nunca deveriam durar para sempre.",
+      },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
-      { name: "twitter:site", content: "@Lovable" },
     ],
     links: [
+      { rel: "stylesheet", href: appCss },
+      {
+        rel: "preconnect",
+        href: "https://fonts.googleapis.com",
+      },
+      {
+        rel: "preconnect",
+        href: "https://fonts.gstatic.com",
+        crossOrigin: "anonymous",
+      },
       {
         rel: "stylesheet",
-        href: appCss,
+        href: "https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@300;400;500&family=Space+Grotesk:wght@300;400;500;600;700&display=swap",
       },
     ],
   }),
   shellComponent: RootShell,
   component: RootComponent,
-  notFoundComponent: NotFoundComponent,
-  errorComponent: ErrorComponent,
+  notFoundComponent: NotFound,
+  errorComponent: ErrorBoundary,
 });
 
 function RootShell({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en">
+    <html lang="pt-BR">
       <head>
         <HeadContent />
       </head>
@@ -110,10 +112,15 @@ function RootShell({ children }: { children: React.ReactNode }) {
 
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
-
   return (
     <QueryClientProvider client={queryClient}>
-      <Outlet />
+      <NightMode />
+      <ParticleField />
+      <CustomCursor />
+      <div className="relative z-10 min-h-screen">
+        <Outlet />
+      </div>
+      <MuteToggle />
     </QueryClientProvider>
   );
 }
