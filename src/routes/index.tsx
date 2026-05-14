@@ -38,13 +38,14 @@ export const Route = createFileRoute("/")({
 });
 
 function Landing() {
-  const [phrase] = useState(() => PHRASES[Math.floor(Math.random() * PHRASES.length)]);
+  const [phrase, setPhrase] = useState<string | null>(null);
   const [showCta, setShowCta] = useState(false);
   const navigate = useNavigate();
   const fetchLastWords = useServerFn(getLastWords);
   const { data } = useQuery({ queryKey: ["last-words"], queryFn: () => fetchLastWords() });
 
   useEffect(() => {
+    setPhrase(PHRASES[Math.floor(Math.random() * PHRASES.length)]);
     const t = setTimeout(() => setShowCta(true), 2400);
     return () => clearTimeout(t);
   }, []);
