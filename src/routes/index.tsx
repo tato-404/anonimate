@@ -117,8 +117,8 @@ function Landing() {
               </motion.div>
             </div>
           )}
-          <p className="text-center font-mono text-[10px] italic text-[color:var(--muted-foreground)]/60">
-            " {phrase} "
+          <p className="text-center font-mono text-[10px] italic text-[color:var(--muted-foreground)]/60 min-h-[1em]">
+            {phrase ? `" ${phrase} "` : "\u00a0"}
           </p>
         </div>
       </main>
