@@ -5,6 +5,10 @@ import { useEffect, useMemo, useRef, useState, useCallback } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { GlassCard } from "@/components/ui/GlassCard";
 import { TypingText } from "@/components/effects/TypingText";
+import { EphemeralShield } from "@/components/effects/EphemeralShield";
+import { ParticleField } from "@/components/effects/ParticleField";
+import { useAtmosphere } from "@/hooks/use-atmosphere";
+import { playOpen, playExpire } from "@/components/audio/AmbientAudio";
 import {
   joinConversation,
   listMessages,
@@ -133,13 +137,32 @@ function ConversationPage() {
     return () => clearInterval(id);
   }, []);
 
-  // Auto-expire detection
+  // Auto-expire detection → cinematic dissolve before destroy
+  const [phase, setPhase] = useState<"alive" | "dissolving">("alive");
   useEffect(() => {
     if (state.kind !== "ready" || !state.expiresAt) return;
+    if (phase === "dissolving") return;
     if (new Date(state.expiresAt).getTime() <= now) {
-      navigate({ to: "/expirada" });
+      setPhase("dissolving");
+      try { playExpire(); } catch {}
+      const t = setTimeout(async () => {
+        try {
+          await destroy({ data: { token, sessionToken: state.sessionToken } });
+        } catch {}
+        navigate({ to: "/expirada" });
+      }, 3200);
+      return () => clearTimeout(t);
     }
-  }, [now, state, navigate]);
+  }, [now, state, navigate, destroy, token, phase]);
+
+  // Open chime when partner joins
+  const announcedRef = useRef(false);
+  useEffect(() => {
+    if (state.kind === "ready" && state.partnerPresent && !announcedRef.current) {
+      announcedRef.current = true;
+      try { playOpen(); } catch {}
+    }
+  }, [state]);
 
   const remaining = useMemo(() => {
     if (state.kind !== "ready" || !state.expiresAt) return null;
@@ -147,11 +170,13 @@ function ConversationPage() {
   }, [state, now]);
 
   const ratio = state.kind === "ready" && remaining !== null ? remaining / state.durationSeconds : 1;
-  const stress = 1 - ratio; // 0 → 1 as time runs out
+  const stress = phase === "dissolving" ? 1 : 1 - ratio; // 0 → 1 as time runs out
+
+  const { heavyEffects } = useAtmosphere();
 
   async function handleSend(e: React.FormEvent) {
     e.preventDefault();
-    if (state.kind !== "ready" || !draft.trim()) return;
+    if (state.kind !== "ready" || !draft.trim() || phase === "dissolving") return;
     const content = draft.trim();
     setDraft("");
     try {
