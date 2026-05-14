@@ -214,42 +214,58 @@ function ConversationPage() {
   }
 
   return (
-    <main
-      className="mx-auto flex min-h-screen max-w-2xl flex-col px-4 py-6"
-      style={{ filter: stress > 0.85 ? `contrast(${1 - (stress - 0.85) * 0.6}) saturate(${1 - (stress - 0.85) * 0.8})` : undefined }}
-    >
-      <ConversationHeader
-        remaining={remaining}
-        total={state.durationSeconds}
-        partnerPresent={state.partnerPresent}
-        onDestroy={handleDestroy}
-      />
+    <>
+      {heavyEffects && <ParticleField density={40} intensity={Math.max(0, 1 - stress * 1.2)} />}
+      <EphemeralShield token={token} />
+      <main
+        className="ephemeral-protected relative z-10 mx-auto flex min-h-screen max-w-2xl flex-col px-4 py-6"
+        style={{
+          userSelect: "none",
+          WebkitUserSelect: "none",
+          filter:
+            phase === "dissolving"
+              ? "blur(6px) brightness(0.4) saturate(0.3)"
+              : stress > 0.7
+                ? `contrast(${1 - (stress - 0.7) * 0.4}) saturate(${1 - (stress - 0.7) * 0.6}) blur(${(stress - 0.7) * 2}px)`
+                : undefined,
+          transition: "filter 800ms ease",
+          opacity: phase === "dissolving" ? 0.4 : 1,
+        }}
+      >
+        <ConversationHeader
+          remaining={remaining}
+          total={state.durationSeconds}
+          partnerPresent={state.partnerPresent}
+          onDestroy={handleDestroy}
+        />
 
-      {!state.partnerPresent ? (
-        <WaitingRoom token={token} />
-      ) : (
-        <>
-          <MessageList messages={messages} stress={stress} />
-          <form onSubmit={handleSend} className="mt-4 flex gap-2 border-t border-[color:var(--border)] pt-4">
-            <input
-              autoFocus
-              value={draft}
-              onChange={(e) => setDraft(e.target.value)}
-              placeholder="diga algo que não vai durar…"
-              maxLength={2000}
-              className="flex-1 bg-transparent font-mono text-sm text-[color:var(--foreground)] outline-none placeholder:text-[color:var(--muted-foreground)]/50"
-            />
-            <button
-              type="submit"
-              disabled={!draft.trim()}
-              className="border border-[color:var(--neon)]/60 px-4 py-2 font-mono text-[10px] uppercase tracking-[0.3em] text-[color:var(--neon)] disabled:opacity-30 hover:bg-[color:var(--neon)]/10"
-            >
-              enviar
-            </button>
-          </form>
-        </>
-      )}
-    </main>
+        {!state.partnerPresent ? (
+          <WaitingRoom token={token} />
+        ) : (
+          <>
+            <MessageList messages={messages} stress={stress} dissolving={phase === "dissolving"} />
+            <form onSubmit={handleSend} className="mt-4 flex gap-2 border-t border-[color:var(--border)] pt-4">
+              <input
+                autoFocus
+                value={draft}
+                onChange={(e) => setDraft(e.target.value)}
+                placeholder={phase === "dissolving" ? "esse momento já passou…" : "diga algo que não vai durar…"}
+                maxLength={2000}
+                disabled={phase === "dissolving"}
+                className="flex-1 bg-transparent font-mono text-sm text-[color:var(--foreground)] outline-none placeholder:text-[color:var(--muted-foreground)]/50"
+              />
+              <button
+                type="submit"
+                disabled={!draft.trim() || phase === "dissolving"}
+                className="border border-[color:var(--neon)]/60 px-4 py-2 font-mono text-[10px] uppercase tracking-[0.3em] text-[color:var(--neon)] disabled:opacity-30 hover:bg-[color:var(--neon)]/10"
+              >
+                enviar
+              </button>
+            </form>
+          </>
+        )}
+      </main>
+    </>
   );
 }
 
