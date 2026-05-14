@@ -369,7 +369,7 @@ function WaitingRoom({ token }: { token: string }) {
   );
 }
 
-function MessageList({ messages, stress }: { messages: Msg[]; stress: number }) {
+function MessageList({ messages, stress, dissolving }: { messages: Msg[]; stress: number; dissolving?: boolean }) {
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     ref.current?.scrollTo({ top: ref.current.scrollHeight, behavior: "smooth" });
@@ -389,11 +389,12 @@ function MessageList({ messages, stress }: { messages: Msg[]; stress: number }) 
               key={m.id}
               initial={{ opacity: 0, y: 8, filter: "blur(4px)" }}
               animate={{
-                opacity: 1 - stress * 0.3,
+                opacity: dissolving ? 0 : 1 - stress * 0.3,
                 y: 0,
-                filter: `blur(${stress > 0.7 ? (stress - 0.7) * 4 : 0}px)`,
+                filter: `blur(${dissolving ? 8 : stress > 0.7 ? (stress - 0.7) * 4 : 0}px)`,
+                letterSpacing: dissolving ? "0.4em" : "normal",
               }}
-              transition={{ duration: 0.5 }}
+              transition={{ duration: dissolving ? 2.4 : 0.5 }}
               className={`flex ${m.mine ? "justify-end" : "justify-start"}`}
             >
               <div
