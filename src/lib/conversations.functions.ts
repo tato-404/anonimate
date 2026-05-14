@@ -138,12 +138,17 @@ export const joinConversation = createServerFn({ method: "POST" })
       .parse(input),
   )
   .handler(async ({ data }) => {
-    const { data: conv } = await supabaseAdmin
+    console.log("[joinConversation] token=", data.token, "hasSession=", !!data.existingSession);
+    const { data: conv, error: convQueryErr } = await supabaseAdmin
       .from("conversations")
       .select("*")
       .eq("token", data.token)
       .maybeSingle();
-    if (!conv) throw new Error("essa conversa não existe.");
+    if (convQueryErr) console.error("[joinConversation] query error", convQueryErr);
+    if (!conv) {
+      console.warn("[joinConversation] not found token=", data.token);
+      throw new Error("essa conversa não existe.");
+    }
     if (conv.destroyed_at || (conv.expires_at && new Date(conv.expires_at) < new Date())) {
       throw new Error("essa conversa não existe mais.");
     }
