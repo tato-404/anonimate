@@ -1,116 +1,79 @@
+# Plano — Anonimate v3 (polimento + correções finais)
 
-# Anonimate v2 — Conversas anônimas temporárias
+A maior parte da arquitetura já existe (banco, Resend, realtime, AES-GCM, rotas `/`, `/enviar`, `/c/$token`, `/expirada`, `/sobre`, `/privacidade`, `/contato`). Na rodada anterior já corrigi o **botão aninhado** no landing e o **hydration mismatch (#418)** causado pelo `Math.random()` na frase aleatória, e adicionei logs em `createInvite` / `joinConversation`.
 
-Transformar o projeto: de "mensagem única que se autodestrói" para "sala de conversa anônima entre 2 pessoas, com timer global, realtime, e convite enviado por email automaticamente".
+Este plano cobre o que **ainda falta** para entregar a sensação descrita.
 
-## 1. Banco de dados (nova migração)
+## 1. Camada anti-screenshot atmosférica
 
-Substituir o modelo `messages` por um modelo de conversa.
+Novo componente `src/components/effects/EphemeralShield.tsx`, montado dentro de `/c/$token`:
 
-```text
-conversations
-  id, token (único, usado na URL), duration_seconds,
-  created_at, started_at (preenchido quando 2º participante entra),
-  expires_at (started_at + duration), destroyed_at,
-  invite_email (hash opcional), sender_ip_hash, status
+- **Blur ao trocar de aba**: listener `visibilitychange` aplica `filter: blur(20px)` no container da conversa enquanto a aba estiver oculta.
+- **`user-select: none`** + `-webkit-touch-callout: none` no wrapper de mensagens (via classe Tailwind utilitária).
+- **Watermark discreta** "this moment is temporary · {token curto}" em diagonal, baixa opacidade, `pointer-events: none`, `position: fixed`.
+- **Detecção heurística de DevTools** (diferença `outerWidth - innerWidth > 160` checada em intervalo): aplica overlay escuro + mensagem "presença detectada".
+- **Distorção contínua sutil**: animação CSS `text-shadow` cíclica nas bolhas (1–2px de offset, intervalo aleatório).
 
-participants
-  id, conversation_id, anon_label ('a' | 'b'),
-  session_token (cookie httpOnly por participante),
-  joined_at
+## 2. Deterioração progressiva durante a conversa
 
-messages (efêmera)
-  id, conversation_id, sender_label ('a'|'b'),
-  ciphertext, iv, created_at
+Já existe um cálculo de `stress = 1 - ratio` em `c.$token.tsx`. Vou amplificar:
 
-rate_limits  (já existe, manter)
-```
+- Reduzir intensidade de `ParticleField` proporcional ao `stress` (passar prop `intensity={1 - stress}`).
+- Aumentar `GlitchText` no header quando `stress > 0.6`.
+- Reduzir `--neon` glow gradualmente via CSS variable inline.
+- Fade da trilha ambient (Howler `volume(1 - stress * 0.7)`).
 
-- RLS ativo, SEM acesso público; tudo via server functions com `supabaseAdmin`.
-- Realtime habilitado em `messages` e `conversations`.
-- Cron / função SQL para deletar conversas expiradas (`destroyed_at` ou `expires_at < now()`).
+## 3. Sequência de expiração cinematográfica
 
-Manter `last_words` para a ticker da landing.
+Atualmente o redirect para `/expirada` é imediato quando `expiresAt <= now`. Vou adicionar uma fase de ~3s antes do redirect:
 
-## 2. Email automático (Resend via connector)
+- Estado `phase: "alive" | "dissolving" | "gone"`.
+- Em `dissolving`: aplicar `DissolveText` em todas as mensagens, fade-out das partículas, fade do áudio, escurecimento gradual.
+- Após 3s → chamar `destroyConversation` server-fn → navegar para `/expirada`.
 
-- Connector Resend (`standard_connectors--connect resend`) — usa `LOVABLE_API_KEY` + `RESEND_API_KEY` no gateway.
-- Server function `sendInviteEmail(token, recipient)` com fallback "modo protótipo" (retorna link p/ copiar) caso connector ausente.
-- Template inline minimalista dark (HTML inline-style):
-  - Assunto: "alguém escolheu você por alguns minutos."
-  - Corpo curto + botão "entrar" → `/c/{token}`
-  - Sem branding corporativo.
+## 4. Áudio refinado (`AmbientAudio`)
 
-## 3. Server functions (`src/lib/conversations.functions.ts` + `.server.ts`)
+- Verificar que `muted` é o padrão no mobile (detectar via `matchMedia("(pointer: coarse)")`).
+- Persistir preferência em `localStorage("anonimate.audio")`.
+- Adicionar sons curtos: `open.mp3` ao montar a sala, `dissolve.mp3` na expiração (carregados via Howler com `preload`). Como não tenho assets de áudio disponíveis, gerarei tons sintéticos via WebAudio (drone + pad), evitando dependência externa.
 
-- `createInvite({ channel: 'email', recipient, durationSeconds })` →
-  cria conversation + participante "a" (cookie session), envia email, retorna `{ token, sessionToken, deliveryStatus }`.
-- `joinConversation({ token })` → se já há 2 participantes recusa; se for o criador retorna sessão "a"; senão cria participante "b" e marca `started_at`+`expires_at`.
-- `sendMessage({ token, sessionToken, content })` → valida participante, criptografa, insere.
-- `getConversation({ token, sessionToken })` → status, expires_at, partner_present.
-- Validação Zod, rate limit por IP (8/h envios, 30/h mensagens).
+## 5. Cursor custom + reduced-motion
 
-## 4. Rotas
+`CustomCursor` já existe — garantir que ele respeita `prefers-reduced-motion` e desativa em viewport `< 768px`. Mesma checagem para `ParticleField`.
 
-- `/` landing (manter, ajustar copy "conversa anônima temporária")
-- `/enviar` — fluxo 3 passos:
-  1. canal (Email ativo, WhatsApp 🔒 "em breve", SMS 🔒 "indisponível no beta")
-  2. email + duração (1/5/10/15/30 min)
-  3. tela de "transmissão digital" (terminal glitch + frases) → redireciona criador para `/c/{token}`
-- `/c/$token` — sala de conversa realtime (substitui `/m/$token`):
-  - Timer global discreto no topo (CountdownRing reutilizado, menor)
-  - Lista de mensagens (bolhas "você" / "outro", sem nomes)
-  - Input minimalista
-  - Estados: aguardando outro participante / conectado / expirando (glitch crescente) / destruída → redirect `/expirada`
-  - Sem indicadores de digitação/online/visualizado
-- `/expirada` — manter, copy "essa conversa não existe mais."
-- `/sobre`, `/privacidade`, `/contato` — páginas minimalistas curtas
-- Rodapé global no `__root.tsx`
+## 6. Performance / acessibilidade
 
-## 5. Componentes novos
+Hook único `src/hooks/use-atmosphere.ts` que retorna `{ heavyEffects: boolean }` baseado em:
+- `prefers-reduced-motion: reduce`
+- `navigator.hardwareConcurrency < 4`
+- viewport mobile
 
-- `routes/c.$token.tsx` — sala
-- `components/chat/MessageList.tsx`, `MessageBubble.tsx`, `ChatInput.tsx`, `WaitingRoom.tsx`
-- `components/send/ChannelStep.tsx` (com locked cards), `TransmissionStep.tsx`
-- `components/layout/Footer.tsx`
+Componentes pesados (partículas, cursor neon, glitch contínuo) consultam esse hook.
 
-Reutilizar: ParticleField, GlitchText, TypingText, CountdownRing, GlassCard, NeonButton, CyberInput, AmbientAudio, CustomCursor.
+## 7. Validação final do fluxo
 
-## 6. Realtime
+Testes manuais documentados (sem framework de E2E):
+- `bun run dev` → `/` carrega sem warnings React no console.
+- `/enviar` → email + duração → recebe `link` (modo Resend ou fallback) → redireciona para `/c/$token`.
+- Abrir o mesmo link em janela anônima → entra como participante B → realtime troca mensagens.
+- Ao expirar → sequência de dissolução → `/expirada`.
+- Logs no terminal do server: `[createInvite]`, `[joinConversation]`, `[sendMessage]`, `[listMessages]`.
 
-```ts
-supabase.channel(`conv:${token}`)
-  .on('postgres_changes', { event:'INSERT', schema:'public', table:'messages',
-       filter:`conversation_id=eq.${id}` }, ...)
-  .on('postgres_changes', { event:'UPDATE', schema:'public', table:'conversations',
-       filter:`id=eq.${id}` }, ...)
-  .subscribe()
-```
+## 8. Logs server adicionais
 
-Mensagens são lidas no client com sessionToken via server fn `listMessages` (decifra serverside). Ao receber broadcast realtime, refetch incremental.
+Acrescentar `console.log`/`console.error` estruturados em `sendMessage` e `listMessages` (já existem em `createInvite` e `joinConversation`).
 
-## 7. Efeitos atmosféricos progressivos
+---
 
-Hook `useExpiryStress(remainingRatio)` aumenta intensidade de glitch / reduz brilho / reduz partículas conforme `remaining/total` cai.
+## Detalhes técnicos
 
-## 8. Áudio
+- **Sem novas migrations** — schema atual já cobre tudo.
+- **Sem novas dependências** — uso WebAudio nativo para o drone, evitando MP3.
+- **Anti-DevTools é heurístico**, não bloqueante; objetivo é estético, conforme briefing.
+- **SSR-safe**: todos os listeners (`visibilitychange`, `matchMedia`, WebAudio) ficam dentro de `useEffect`, nunca em render.
 
-Manter AmbientAudio + adicionar loop ambient sutil sintetizado (oscillator drone -40dB) ativável; mute persistido; muted-by-default em mobile.
+## Fora de escopo
 
-## 9. Segurança
-
-- Cookies httpOnly `anonimate_s_{token}` com sessionToken
-- Server functions só aceitam mutações com sessionToken válido
-- Rate limit por IP hash
-- Conversa deletada fisicamente após expiração (cron 1min)
-
-## 10. Ordem de execução
-
-1. Conectar Resend (pedir aprovação) — se recusado, seguir só com fallback "modo protótipo"
-2. Migração DB (novas tabelas + realtime + cron)
-3. Server functions de conversa + email
-4. Atualizar `/enviar` com fluxo novo
-5. Criar `/c/$token` + componentes de chat
-6. Páginas sobre/privacidade/contato + Footer
-7. Ajustar landing copy + ticker
-8. QA fluxo completo (criar convite → abrir 2ª aba → trocar mensagens → expirar)
+- E2E automatizado (Playwright/Cypress) — não pedido.
+- Bloqueio técnico real de print (impossível em web).
+- Suporte WhatsApp/SMS — permanecem visualmente "em breve".

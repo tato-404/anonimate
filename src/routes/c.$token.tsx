@@ -5,6 +5,10 @@ import { useEffect, useMemo, useRef, useState, useCallback } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { GlassCard } from "@/components/ui/GlassCard";
 import { TypingText } from "@/components/effects/TypingText";
+import { EphemeralShield } from "@/components/effects/EphemeralShield";
+import { ParticleField } from "@/components/effects/ParticleField";
+import { useAtmosphere } from "@/hooks/use-atmosphere";
+import { playOpen, playExpire } from "@/components/audio/AmbientAudio";
 import {
   joinConversation,
   listMessages,
@@ -133,13 +137,32 @@ function ConversationPage() {
     return () => clearInterval(id);
   }, []);
 
-  // Auto-expire detection
+  // Auto-expire detection → cinematic dissolve before destroy
+  const [phase, setPhase] = useState<"alive" | "dissolving">("alive");
   useEffect(() => {
     if (state.kind !== "ready" || !state.expiresAt) return;
+    if (phase === "dissolving") return;
     if (new Date(state.expiresAt).getTime() <= now) {
-      navigate({ to: "/expirada" });
+      setPhase("dissolving");
+      try { playExpire(); } catch {}
+      const t = setTimeout(async () => {
+        try {
+          await destroy({ data: { token, sessionToken: state.sessionToken } });
+        } catch {}
+        navigate({ to: "/expirada" });
+      }, 3200);
+      return () => clearTimeout(t);
     }
-  }, [now, state, navigate]);
+  }, [now, state, navigate, destroy, token, phase]);
+
+  // Open chime when partner joins
+  const announcedRef = useRef(false);
+  useEffect(() => {
+    if (state.kind === "ready" && state.partnerPresent && !announcedRef.current) {
+      announcedRef.current = true;
+      try { playOpen(); } catch {}
+    }
+  }, [state]);
 
   const remaining = useMemo(() => {
     if (state.kind !== "ready" || !state.expiresAt) return null;
@@ -147,11 +170,13 @@ function ConversationPage() {
   }, [state, now]);
 
   const ratio = state.kind === "ready" && remaining !== null ? remaining / state.durationSeconds : 1;
-  const stress = 1 - ratio; // 0 → 1 as time runs out
+  const stress = phase === "dissolving" ? 1 : 1 - ratio; // 0 → 1 as time runs out
+
+  const { heavyEffects } = useAtmosphere();
 
   async function handleSend(e: React.FormEvent) {
     e.preventDefault();
-    if (state.kind !== "ready" || !draft.trim()) return;
+    if (state.kind !== "ready" || !draft.trim() || phase === "dissolving") return;
     const content = draft.trim();
     setDraft("");
     try {
@@ -189,42 +214,58 @@ function ConversationPage() {
   }
 
   return (
-    <main
-      className="mx-auto flex min-h-screen max-w-2xl flex-col px-4 py-6"
-      style={{ filter: stress > 0.85 ? `contrast(${1 - (stress - 0.85) * 0.6}) saturate(${1 - (stress - 0.85) * 0.8})` : undefined }}
-    >
-      <ConversationHeader
-        remaining={remaining}
-        total={state.durationSeconds}
-        partnerPresent={state.partnerPresent}
-        onDestroy={handleDestroy}
-      />
+    <>
+      {heavyEffects && <ParticleField density={40} intensity={Math.max(0, 1 - stress * 1.2)} />}
+      <EphemeralShield token={token} />
+      <main
+        className="ephemeral-protected relative z-10 mx-auto flex min-h-screen max-w-2xl flex-col px-4 py-6"
+        style={{
+          userSelect: "none",
+          WebkitUserSelect: "none",
+          filter:
+            phase === "dissolving"
+              ? "blur(6px) brightness(0.4) saturate(0.3)"
+              : stress > 0.7
+                ? `contrast(${1 - (stress - 0.7) * 0.4}) saturate(${1 - (stress - 0.7) * 0.6}) blur(${(stress - 0.7) * 2}px)`
+                : undefined,
+          transition: "filter 800ms ease",
+          opacity: phase === "dissolving" ? 0.4 : 1,
+        }}
+      >
+        <ConversationHeader
+          remaining={remaining}
+          total={state.durationSeconds}
+          partnerPresent={state.partnerPresent}
+          onDestroy={handleDestroy}
+        />
 
-      {!state.partnerPresent ? (
-        <WaitingRoom token={token} />
-      ) : (
-        <>
-          <MessageList messages={messages} stress={stress} />
-          <form onSubmit={handleSend} className="mt-4 flex gap-2 border-t border-[color:var(--border)] pt-4">
-            <input
-              autoFocus
-              value={draft}
-              onChange={(e) => setDraft(e.target.value)}
-              placeholder="diga algo que não vai durar…"
-              maxLength={2000}
-              className="flex-1 bg-transparent font-mono text-sm text-[color:var(--foreground)] outline-none placeholder:text-[color:var(--muted-foreground)]/50"
-            />
-            <button
-              type="submit"
-              disabled={!draft.trim()}
-              className="border border-[color:var(--neon)]/60 px-4 py-2 font-mono text-[10px] uppercase tracking-[0.3em] text-[color:var(--neon)] disabled:opacity-30 hover:bg-[color:var(--neon)]/10"
-            >
-              enviar
-            </button>
-          </form>
-        </>
-      )}
-    </main>
+        {!state.partnerPresent ? (
+          <WaitingRoom token={token} />
+        ) : (
+          <>
+            <MessageList messages={messages} stress={stress} dissolving={phase === "dissolving"} />
+            <form onSubmit={handleSend} className="mt-4 flex gap-2 border-t border-[color:var(--border)] pt-4">
+              <input
+                autoFocus
+                value={draft}
+                onChange={(e) => setDraft(e.target.value)}
+                placeholder={phase === "dissolving" ? "esse momento já passou…" : "diga algo que não vai durar…"}
+                maxLength={2000}
+                disabled={phase === "dissolving"}
+                className="flex-1 bg-transparent font-mono text-sm text-[color:var(--foreground)] outline-none placeholder:text-[color:var(--muted-foreground)]/50"
+              />
+              <button
+                type="submit"
+                disabled={!draft.trim() || phase === "dissolving"}
+                className="border border-[color:var(--neon)]/60 px-4 py-2 font-mono text-[10px] uppercase tracking-[0.3em] text-[color:var(--neon)] disabled:opacity-30 hover:bg-[color:var(--neon)]/10"
+              >
+                enviar
+              </button>
+            </form>
+          </>
+        )}
+      </main>
+    </>
   );
 }
 
@@ -328,7 +369,7 @@ function WaitingRoom({ token }: { token: string }) {
   );
 }
 
-function MessageList({ messages, stress }: { messages: Msg[]; stress: number }) {
+function MessageList({ messages, stress, dissolving }: { messages: Msg[]; stress: number; dissolving?: boolean }) {
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     ref.current?.scrollTo({ top: ref.current.scrollHeight, behavior: "smooth" });
@@ -348,11 +389,12 @@ function MessageList({ messages, stress }: { messages: Msg[]; stress: number }) 
               key={m.id}
               initial={{ opacity: 0, y: 8, filter: "blur(4px)" }}
               animate={{
-                opacity: 1 - stress * 0.3,
+                opacity: dissolving ? 0 : 1 - stress * 0.3,
                 y: 0,
-                filter: `blur(${stress > 0.7 ? (stress - 0.7) * 4 : 0}px)`,
+                filter: `blur(${dissolving ? 8 : stress > 0.7 ? (stress - 0.7) * 4 : 0}px)`,
+                letterSpacing: dissolving ? "0.4em" : "normal",
               }}
-              transition={{ duration: 0.5 }}
+              transition={{ duration: dissolving ? 2.4 : 0.5 }}
               className={`flex ${m.mine ? "justify-end" : "justify-start"}`}
             >
               <div

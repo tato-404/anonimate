@@ -1,7 +1,9 @@
 import { useEffect, useRef } from "react";
 
-export function ParticleField({ density = 60 }: { density?: number }) {
+export function ParticleField({ density = 60, intensity = 1 }: { density?: number; intensity?: number }) {
   const ref = useRef<HTMLCanvasElement>(null);
+  const intensityRef = useRef(intensity);
+  intensityRef.current = intensity;
 
   useEffect(() => {
     const canvas = ref.current;
@@ -53,7 +55,7 @@ export function ParticleField({ density = 60 }: { density?: number }) {
         if (p.y > h) p.y = 0;
         ctx.beginPath();
         ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
-        ctx.fillStyle = `rgba(140, 230, 255, ${p.a})`;
+        ctx.fillStyle = `rgba(140, 230, 255, ${p.a * Math.max(0, Math.min(1, intensityRef.current))})`;
         ctx.fill();
       }
       raf = requestAnimationFrame(tick);
