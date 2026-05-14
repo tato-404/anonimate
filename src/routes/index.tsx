@@ -85,12 +85,10 @@ function Landing() {
             transition={{ duration: 0.6 }}
             className="mt-12 flex flex-col items-center gap-6"
           >
-            <button onClick={() => navigate({ to: "/enviar" })}>
-              <NeonButton className="text-base">
-                convidar alguém
-                <span className="ml-1 inline-block translate-y-[1px]">→</span>
-              </NeonButton>
-            </button>
+            <NeonButton className="text-base" onClick={() => navigate({ to: "/enviar" })}>
+              convidar alguém
+              <span className="ml-1 inline-block translate-y-[1px]">→</span>
+            </NeonButton>
             <p className="max-w-md text-xs text-[color:var(--muted-foreground)]">
               sem cadastro · sem nomes · sem histórico · sem segunda chance
             </p>
