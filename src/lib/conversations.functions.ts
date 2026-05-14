@@ -297,12 +297,17 @@ export const sendMessage = createServerFn({ method: "POST" })
     if (!p) throw new Error("acesso negado.");
 
     const { ciphertext, iv } = encrypt(data.content, data.token);
-    await supabaseAdmin.from("chat_messages").insert({
+    const { error: insErr } = await supabaseAdmin.from("chat_messages").insert({
       conversation_id: conv.id,
       sender_label: p.anon_label,
       ciphertext,
       iv,
     });
+    if (insErr) {
+      console.error("[sendMessage] insert failed", insErr);
+      throw new Error(`Falha ao enviar: ${insErr.message}`);
+    }
+    console.log("[sendMessage] ok", { conv: conv.id, label: p.anon_label, len: data.content.length });
     return { ok: true };
   });
 
@@ -330,11 +335,12 @@ export const listMessages = createServerFn({ method: "POST" })
       .maybeSingle();
     if (!p) throw new Error("acesso negado.");
 
-    const { data: rows } = await supabaseAdmin
+    const { data: rows, error: listErr } = await supabaseAdmin
       .from("chat_messages")
       .select("id, sender_label, ciphertext, iv, created_at")
       .eq("conversation_id", conv.id)
       .order("created_at", { ascending: true });
+    if (listErr) console.error("[listMessages] query failed", listErr);
 
     const messages = (rows ?? []).map((r) => ({
       id: r.id,
