@@ -92,7 +92,11 @@ export const createInvite = createServerFn({ method: "POST" })
       })
       .select("id")
       .single();
-    if (convErr || !conv) throw new Error("Não foi possível abrir a sala.");
+    if (convErr || !conv) {
+      console.error("[createInvite] insert conversation failed", convErr);
+      throw new Error(`Não foi possível abrir a sala: ${convErr?.message ?? "erro desconhecido"}`);
+    }
+    console.log("[createInvite] created", { id: conv.id, token, duration: data.durationSeconds });
 
     await supabaseAdmin.from("participants").insert({
       conversation_id: conv.id,
@@ -134,12 +138,17 @@ export const joinConversation = createServerFn({ method: "POST" })
       .parse(input),
   )
   .handler(async ({ data }) => {
-    const { data: conv } = await supabaseAdmin
+    console.log("[joinConversation] token=", data.token, "hasSession=", !!data.existingSession);
+    const { data: conv, error: convQueryErr } = await supabaseAdmin
       .from("conversations")
       .select("*")
       .eq("token", data.token)
       .maybeSingle();
-    if (!conv) throw new Error("essa conversa não existe.");
+    if (convQueryErr) console.error("[joinConversation] query error", convQueryErr);
+    if (!conv) {
+      console.warn("[joinConversation] not found token=", data.token);
+      throw new Error("essa conversa não existe.");
+    }
     if (conv.destroyed_at || (conv.expires_at && new Date(conv.expires_at) < new Date())) {
       throw new Error("essa conversa não existe mais.");
     }

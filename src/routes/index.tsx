@@ -38,13 +38,14 @@ export const Route = createFileRoute("/")({
 });
 
 function Landing() {
-  const [phrase] = useState(() => PHRASES[Math.floor(Math.random() * PHRASES.length)]);
+  const [phrase, setPhrase] = useState<string | null>(null);
   const [showCta, setShowCta] = useState(false);
   const navigate = useNavigate();
   const fetchLastWords = useServerFn(getLastWords);
   const { data } = useQuery({ queryKey: ["last-words"], queryFn: () => fetchLastWords() });
 
   useEffect(() => {
+    setPhrase(PHRASES[Math.floor(Math.random() * PHRASES.length)]);
     const t = setTimeout(() => setShowCta(true), 2400);
     return () => clearTimeout(t);
   }, []);
@@ -85,12 +86,10 @@ function Landing() {
             transition={{ duration: 0.6 }}
             className="mt-12 flex flex-col items-center gap-6"
           >
-            <button onClick={() => navigate({ to: "/enviar" })}>
-              <NeonButton className="text-base">
-                convidar alguém
-                <span className="ml-1 inline-block translate-y-[1px]">→</span>
-              </NeonButton>
-            </button>
+            <NeonButton className="text-base" onClick={() => navigate({ to: "/enviar" })}>
+              convidar alguém
+              <span className="ml-1 inline-block translate-y-[1px]">→</span>
+            </NeonButton>
             <p className="max-w-md text-xs text-[color:var(--muted-foreground)]">
               sem cadastro · sem nomes · sem histórico · sem segunda chance
             </p>
@@ -118,8 +117,8 @@ function Landing() {
               </motion.div>
             </div>
           )}
-          <p className="text-center font-mono text-[10px] italic text-[color:var(--muted-foreground)]/60">
-            " {phrase} "
+          <p className="text-center font-mono text-[10px] italic text-[color:var(--muted-foreground)]/60 min-h-[1em]">
+            {phrase ? `" ${phrase} "` : "\u00a0"}
           </p>
         </div>
       </main>
