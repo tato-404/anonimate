@@ -92,7 +92,11 @@ export const createInvite = createServerFn({ method: "POST" })
       })
       .select("id")
       .single();
-    if (convErr || !conv) throw new Error("Não foi possível abrir a sala.");
+    if (convErr || !conv) {
+      console.error("[createInvite] insert conversation failed", convErr);
+      throw new Error(`Não foi possível abrir a sala: ${convErr?.message ?? "erro desconhecido"}`);
+    }
+    console.log("[createInvite] created", { id: conv.id, token, duration: data.durationSeconds });
 
     await supabaseAdmin.from("participants").insert({
       conversation_id: conv.id,
