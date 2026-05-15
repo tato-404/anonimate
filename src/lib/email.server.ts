@@ -30,7 +30,7 @@ export async function sendInviteEmail(opts: {
         "X-Connection-Api-Key": RESEND_API_KEY,
       },
       body: JSON.stringify({
-        from: "anonimate <onboarding@resend.dev>",
+        from: process.env.EMAIL_FROM ?? "anonimate <onboarding@resend.dev>",
         to: [opts.to],
         subject: "alguém escolheu você por alguns minutos.",
         html,
