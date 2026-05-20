@@ -22,7 +22,7 @@ function ContatoPage() {
         <div className="mt-10 space-y-6 font-mono text-sm leading-relaxed text-[color:var(--foreground)]/80">
           <p>se algo precisa ser dito, escreva para:</p>
           <a
-            href="mailto:hello@anonimate.app"
+            href="neonky01@gmail.com"
             className="inline-block border-b border-[color:var(--neon)]/60 pb-1 text-[color:var(--neon)] hover:border-[color:var(--neon)]"
           >
             hello@anonimate.app
